@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOH Claims BI Report — January 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --surface2: #1c2333;
+    --border:   #30363d;
+    --accent:   #2ea84f;
+    --accent2:  #1f6feb;
+    --gold:     #e3b341;
+    --red:      #cf222e;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --muted2:   #6e7681;
+    --radius:   12px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 0 0 60px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #0d1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 36px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 80% at 80% 50%, rgba(46,168,79,0.07) 0%, transparent 70%),
+                radial-gradient(ellipse 40% 60% at 10% 80%, rgba(31,111,235,0.05) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .header-inner { position: relative; max-width: 1400px; margin: 0 auto; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(46,168,79,0.12); border: 1px solid rgba(46,168,79,0.3);
+    color: var(--accent); padding: 4px 10px; border-radius: 20px;
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.05em; margin-bottom: 10px;
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
+  .header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(26px, 4vw, 42px);
+    font-weight: 400; line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .header h1 em { font-style: italic; color: var(--gold); }
+  .header-meta { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 14px; }
+  .meta-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 8px; font-size: 12px; color: var(--muted);
+  }
+  .meta-pill strong { color: var(--text); font-weight: 500; }
+  .status-tag {
+    align-self: flex-start;
+    background: rgba(227,179,65,0.1); border: 1px solid rgba(227,179,65,0.3);
+    color: var(--gold); padding: 8px 16px; border-radius: 8px;
+    font-size: 12px; font-family: 'DM Mono', monospace; text-align: center; line-height: 1.6;
+  }
+  .status-tag span { display: block; font-size: 10px; color: var(--muted); font-family: 'Outfit', sans-serif; margin-top: 2px; }
+
+  /* ── NAV TABS ── */
+  .nav-wrap { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+  .nav { display: flex; gap: 2px; max-width: 1400px; margin: 0 auto; padding: 0 36px; overflow-x: auto; }
+  .nav button {
+    background: none; border: none; color: var(--muted); font-family: 'Outfit', sans-serif;
+    font-size: 13px; font-weight: 500; padding: 14px 18px; cursor: pointer;
+    border-bottom: 2px solid transparent; white-space: nowrap; transition: all .2s;
+  }
+  .nav button:hover { color: var(--text); }
+  .nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── MAIN ── */
+  .main { max-width: 1400px; margin: 0 auto; padding: 28px 36px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; position: relative; overflow: hidden; transition: border-color .2s, transform .15s;
+  }
+  .kpi-card:hover { border-color: var(--accent2); transform: translateY(-2px); }
+  .kpi-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--card-glow, none); opacity: 0.06; pointer-events: none;
+  }
+  .kpi-card.green { --card-glow: linear-gradient(135deg, #2ea84f, transparent); border-left: 3px solid var(--accent); }
+  .kpi-card.blue  { --card-glow: linear-gradient(135deg, #1f6feb, transparent); border-left: 3px solid var(--accent2); }
+  .kpi-card.gold  { --card-glow: linear-gradient(135deg, #e3b341, transparent); border-left: 3px solid var(--gold); }
+  .kpi-card.red   { --card-glow: linear-gradient(135deg, #cf222e, transparent); border-left: 3px solid var(--red); }
+  .kpi-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .kpi-value { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; color: var(--text); line-height: 1; margin-bottom: 4px; }
+  .kpi-sub { font-size: 11px; color: var(--muted2); }
+
+  /* ── SECTION TITLE ── */
+  .section-title { font-family: 'DM Serif Display', serif; font-size: 20px; font-weight: 400; color: var(--text); margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── CHART GRID ── */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 28px; }
+  .chart-grid.wide { grid-template-columns: 2fr 1fr; }
+  @media(max-width:900px) { .chart-grid, .chart-grid.wide { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 16px; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── TABLE ── */
+  .table-controls { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .search-box {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    font-family: 'Outfit', sans-serif; font-size: 13px; padding: 8px 14px;
+    border-radius: 8px; outline: none; width: 260px; transition: border-color .2s;
+  }
+  .search-box:focus { border-color: var(--accent2); }
+  .search-box::placeholder { color: var(--muted2); }
+  .sort-select {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    font-family: 'Outfit', sans-serif; font-size: 13px; padding: 8px 14px;
+    border-radius: 8px; outline: none; cursor: pointer;
+  }
+  .table-count { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead th {
+    background: var(--surface2); padding: 11px 14px; text-align: left;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap;
+    cursor: pointer; user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  thead th .sort-icon { margin-left: 4px; opacity: 0.4; }
+  thead th.sorted .sort-icon { opacity: 1; color: var(--accent2); }
+  tbody tr { border-bottom: 1px solid rgba(48,54,61,0.5); transition: background .1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody td { padding: 10px 14px; color: var(--text); vertical-align: middle; }
+  .td-mono { font-family: 'DM Mono', monospace; font-size: 11.5px; color: var(--muted); }
+  .td-num { font-family: 'DM Mono', monospace; text-align: right; }
+  .td-name { color: var(--text); direction: rtl; text-align: right; }
+  .badge-pended {
+    display: inline-block; padding: 3px 8px; border-radius: 4px;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.05em;
+    background: rgba(227,179,65,0.12); color: var(--gold); border: 1px solid rgba(227,179,65,0.2);
+  }
+  .badge-queued {
+    display: inline-block; padding: 3px 8px; border-radius: 4px;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.05em;
+    background: rgba(31,111,235,0.12); color: var(--accent2); border: 1px solid rgba(31,111,235,0.2);
+  }
+  .pagination { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .page-btn {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+    font-family: 'Outfit', sans-serif; font-size: 12px; padding: 6px 12px;
+    border-radius: 6px; cursor: pointer; transition: all .15s;
+  }
+  .page-btn:hover:not(:disabled) { border-color: var(--accent2); color: var(--text); }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .page-btn.active { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .page-info { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  /* ── FINANCIAL BREAKDOWN ── */
+  .fin-table { width: 100%; border-collapse: collapse; }
+  .fin-table td { padding: 12px 14px; border-bottom: 1px solid rgba(48,54,61,0.5); }
+  .fin-table tr:last-child td { border-bottom: none; }
+  .fin-label { color: var(--muted); font-size: 13px; }
+  .fin-value { font-family: 'DM Mono', monospace; font-size: 14px; text-align: right; color: var(--text); }
+  .fin-value.accent { color: var(--accent); }
+  .fin-value.blue { color: var(--accent2); }
+  .fin-value.gold { color: var(--gold); }
+  .fin-divider td { border-top: 1px solid var(--border); padding-top: 14px; }
+  .progress-bar { height: 4px; background: var(--surface2); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; background: var(--accent2); }
+
+  /* ── INSIGHTS ── */
+  .insight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .insight-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; display: flex; gap: 14px; align-items: flex-start;
+  }
+  .insight-icon { font-size: 22px; line-height: 1; flex-shrink: 0; }
+  .insight-body h4 { font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  .insight-body p { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .insight-body strong { color: var(--text); }
+
+  /* ── FOOTER ── */
+  .footer { text-align: center; color: var(--muted2); font-size: 11px; margin-top: 40px; }
+  .footer span { color: var(--accent); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+  .section.active .kpi-card { animation: fadeUp .35s ease both; }
+  .section.active .kpi-card:nth-child(1){animation-delay:.05s}
+  .section.active .kpi-card:nth-child(2){animation-delay:.10s}
+  .section.active .kpi-card:nth-child(3){animation-delay:.15s}
+  .section.active .kpi-card:nth-child(4){animation-delay:.20s}
+  .section.active .kpi-card:nth-child(5){animation-delay:.25s}
+  .section.active .kpi-card:nth-child(6){animation-delay:.30s}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-top">
+      <div>
+        <div class="header-badge"><span class="badge-dot"></span> Live Report</div>
+        <h1>MOH Claims Bundle<br><em>January 2026</em></h1>
+        <div class="header-meta">
+          <div class="meta-pill">🏥 <strong>Payer:</strong> Center for National Health Insurance</div>
+          <div class="meta-pill">🔗 <strong>TPA:</strong> GlobeMed Saudi</div>
+          <div class="meta-pill">📋 <strong>Policy:</strong> 10. MOH</div>
+          <div class="meta-pill">🏷️ <strong>Type:</strong> Inpatient (IP)</div>
+        </div>
+      </div>
+      <div class="status-tag">
+        ⏳ All Claims: PENDED<br>
+        <span>Response: Queued · Adjudication: Pended</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav-wrap">
+  <nav class="nav">
+    <button class="active" onclick="showTab('overview')">📊 Overview</button>
+    <button onclick="showTab('financial')">💰 Financial</button>
+    <button onclick="showTab('trend')">📈 Trend</button>
+    <button onclick="showTab('claims')">📋 Claims Detail</button>
+    <button onclick="showTab('insights')">💡 Insights</button>
+  </nav>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- ═══ OVERVIEW ═══ -->
+  <div id="tab-overview" class="section active">
+    <div class="kpi-grid">
+      <div class="kpi-card green">
+        <div class="kpi-label">Total Claims</div>
+        <div class="kpi-value">51</div>
+        <div class="kpi-sub">All Inpatient (IP)</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-label">Total Gross</div>
+        <div class="kpi-value">3.34M</div>
+        <div class="kpi-sub">SAR 3,338,099</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-label">Total Net Amount</div>
+        <div class="kpi-value">3.83M</div>
+        <div class="kpi-sub">SAR 3,829,689</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-label">Total VAT (15%)</div>
+        <div class="kpi-value">491.6K</div>
+        <div class="kpi-sub">SAR 491,590</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">Avg Gross / Claim</div>
+        <div class="kpi-value">65.5K</div>
+        <div class="kpi-sub">SAR 65,453</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-label">Max Single Claim</div>
+        <div class="kpi-value">124K</div>
+        <div class="kpi-sub">SAR 124,044</div>
+      </div>
+    </div>
+
+    <div class="section-title">Claims by Accounting Period</div>
+    <div class="chart-grid wide">
+      <div class="chart-card">
+        <div class="chart-title">Gross Amount by Period (SAR)</div>
+        <div class="chart-wrap" style="height:260px"><canvas id="chartGross"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Claim Value Distribution</div>
+        <div class="chart-wrap" style="height:260px"><canvas id="chartDist"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title"># Claims per Period</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chartCount"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Financial Composition</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chartCompose"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ FINANCIAL ═══ -->
+  <div id="tab-financial" class="section">
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div class="kpi-card blue">
+        <div class="kpi-label">Gross (Pre-Tax)</div>
+        <div class="kpi-value" style="font-size:18px">3,338,099</div>
+        <div class="kpi-sub">SAR · 100% Company-Covered</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-label">VAT Amount (15%)</div>
+        <div class="kpi-value" style="font-size:18px">491,590</div>
+        <div class="kpi-sub">SAR · 14.73% of Gross</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">Net (Gross + VAT)</div>
+        <div class="kpi-value" style="font-size:18px">3,829,689</div>
+        <div class="kpi-sub">SAR · Total Payable</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Patient Share</div>
+        <div class="kpi-value" style="font-size:18px; color:var(--muted)">0</div>
+        <div class="kpi-sub">SAR · 0% of Net</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Gross vs VAT vs Net by Period (SAR)</div>
+        <div class="chart-wrap" style="height:280px"><canvas id="chartStacked"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Financial Breakdown Summary</div>
+        <table class="fin-table">
+          <tr>
+            <td class="fin-label">Total Gross Amount</td>
+            <td class="fin-value blue">3,338,099.21</td>
+          </tr>
+          <tr>
+            <td class="fin-label">Total VAT (15%)</td>
+            <td class="fin-value gold">491,590.25</td>
+          </tr>
+          <tr class="fin-divider">
+            <td class="fin-label" style="font-weight:600;color:var(--text)">Net Amount Payable</td>
+            <td class="fin-value accent" style="font-size:16px">3,829,689.46</td>
+          </tr>
+          <tr><td colspan="2" style="padding:4px 14px 12px"><div class="progress-bar"><div class="progress-fill" style="width:87.2%"></div></div><div style="font-size:10px;color:var(--muted);margin-top:3px">Gross = 87.2% of Net</div></td></tr>
+          <tr>
+            <td class="fin-label">Company Share</td>
+            <td class="fin-value accent">3,829,689.46</td>
+          </tr>
+          <tr>
+            <td class="fin-label">Patient Share</td>
+            <td class="fin-value" style="color:var(--muted2)">0.00</td>
+          </tr>
+          <tr>
+            <td class="fin-label">Discount Amount</td>
+            <td class="fin-value" style="color:var(--muted2)">0.00</td>
+          </tr>
+          <tr class="fin-divider">
+            <td class="fin-label">Avg Gross / Claim</td>
+            <td class="fin-value gold">65,452.93</td>
+          </tr>
+          <tr>
+            <td class="fin-label">Max Gross (Single Claim)</td>
+            <td class="fin-value">124,044.35</td>
+          </tr>
+          <tr>
+            <td class="fin-label">Min Gross (Single Claim)</td>
+            <td class="fin-value">14.60</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TREND ═══ -->
+  <div id="tab-trend" class="section">
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="kpi-card blue">
+        <div class="kpi-label">Active Periods</div>
+        <div class="kpi-value">9</div>
+        <div class="kpi-sub">Days with submissions</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">Peak Day Claims</div>
+        <div class="kpi-value">33</div>
+        <div class="kpi-sub">31 Jan · 64.7% of total</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-label">Peak Day Gross</div>
+        <div class="kpi-value">2.48M</div>
+        <div class="kpi-sub">SAR · 31 Jan</div>
+      </div>
+    </div>
+    <div class="section-title">Monthly Trend Analysis</div>
+    <div class="chart-card" style="margin-bottom:18px">
+      <div class="chart-title">Gross & Net Trend Across January 2026 (SAR)</div>
+      <div class="chart-wrap" style="height:300px"><canvas id="chartTrendLine"></canvas></div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Claims Volume per Period</div>
+        <div class="chart-wrap" style="height:240px"><canvas id="chartCountTrend"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Period Summary Table</div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr>
+              <th>Period</th><th style="text-align:right">Claims</th>
+              <th style="text-align:right">Gross (SAR)</th>
+              <th style="text-align:right">Net (SAR)</th>
+              <th style="text-align:right">% Total</th>
+            </tr></thead>
+            <tbody id="trendTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ CLAIMS DETAIL ═══ -->
+  <div id="tab-claims" class="section">
+    <div class="table-controls">
+      <input class="search-box" type="text" placeholder="Search by claim no or patient…" oninput="filterTable(this.value)">
+      <select class="sort-select" onchange="sortTable(this.value)">
+        <option value="">Sort by…</option>
+        <option value="gross_desc">Gross ↓ High to Low</option>
+        <option value="gross_asc">Gross ↑ Low to High</option>
+        <option value="date_desc">Date ↓ Newest</option>
+        <option value="date_asc">Date ↑ Oldest</option>
+      </select>
+      <span class="table-count" id="tableCount">51 claims</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th onclick="sortTable('claim_asc')">Claim No <span class="sort-icon">↕</span></th>
+          <th>Claim Date</th>
+          <th>Acct. Period</th>
+          <th style="text-align:right">Gross (SAR) <span class="sort-icon">↕</span></th>
+          <th style="text-align:right">VAT (SAR)</th>
+          <th style="text-align:right">Net (SAR)</th>
+          <th>Status</th>
+          <th>Outcome</th>
+          <th style="text-align:right">Patient</th>
+        </tr></thead>
+        <tbody id="claimsTableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <!-- ═══ INSIGHTS ═══ -->
+  <div id="tab-insights" class="section">
+    <div class="section-title">Key Observations</div>
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="insight-icon">📅</div>
+        <div class="insight-body">
+          <h4>End-of-Month Concentration</h4>
+          <p><strong>64.7% of all claims</strong> (33 of 51) were submitted on <strong>31 January 2026</strong>, representing SAR 2.48M gross — a classic month-end batch submission pattern.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">⏳</div>
+        <div class="insight-body">
+          <h4>All Claims Pending</h4>
+          <p>Every claim is currently in <strong>Pended / Queued</strong> status. No claims have been adjudicated, approved, or rejected yet. Follow-up with GlobeMed Saudi is advised.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">💰</div>
+        <div class="insight-body">
+          <h4>Zero Patient Share</h4>
+          <p>All 51 claims show <strong>0 patient contribution</strong>. The full net amount (SAR 3.83M) is covered entirely by the company share — no co-pay burden on patients.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">📊</div>
+        <div class="insight-body">
+          <h4>Narrow Value Range</h4>
+          <p><strong>84.3% of claims</strong> (43 of 51) fall in the SAR 60K–100K range, indicating a highly uniform inpatient billing pattern. Only 1 claim exceeds SAR 100K.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">🏥</div>
+        <div class="insight-body">
+          <h4>Purely Inpatient</h4>
+          <p>All claims are categorized as <strong>IP (Inpatient)</strong> with institutional request type. No outpatient, pharmacy, or dental claims in this bundle.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">📈</div>
+        <div class="insight-body">
+          <h4>VAT Rate Consistent</h4>
+          <p>VAT totals SAR 491,590 on gross SAR 3,338,099 — a blended rate of <strong>14.73%</strong>. One claim (SAR 14.60 gross, SAR 0 VAT) has an anomalous zero-VAT entry worth reviewing.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">🔗</div>
+        <div class="insight-body">
+          <h4>Single Payer Bundle</h4>
+          <p>All 51 claims belong to one payer (<strong>CNHI</strong>), one TPA (<strong>GlobeMed Saudi</strong>), and one policy (<strong>10. MOH</strong>) — no multi-payer complexity in this batch.</p>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon">⚠️</div>
+        <div class="insight-body">
+          <h4>Low-Value Outliers</h4>
+          <p><strong>6 claims are under SAR 10K</strong> (including one at SAR 14.60), which contrasts sharply with the SAR 65K average. These may represent adjustments or partial episodes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<div class="footer">Generated from MOH Bundle IDs · January 2026 · <span>GlobeMed Saudi × CNHI</span></div>
+
+<script>
+// ── DATA ──
+const periodData = [
+  {period:'01 Jan',claims:2,gross:7120.31,vat:1068.05,net:8188.36},
+  {period:'02 Jan',claims:2,gross:6653.35,vat:998.00,net:7651.35},
+  {period:'08 Jan',claims:2,gross:662.16,vat:97.13,net:759.29},
+  {period:'14 Jan',claims:1,gross:31368.88,vat:4705.33,net:36074.21},
+  {period:'23 Jan',claims:1,gross:124044.35,vat:9762.86,net:133807.21},
+  {period:'28 Jan',claims:1,gross:64082.88,vat:9612.43,net:73695.31},
+  {period:'29 Jan',claims:7,gross:479026.06,vat:71853.93,net:550879.99},
+  {period:'30 Jan',claims:2,gross:142933.46,vat:21440.02,net:164373.48},
+  {period:'31 Jan',claims:33,gross:2482207.76,vat:372052.50,net:2854260.26}
+];
+
+const claimsData = [{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":66456.32,"v":9968.45,"n":76424.77,"cs":76424.77,"p":"محمد عريفج خليفه السعدي"},{"cn":"1_140236","cd":"31 Jan 2026","ap":"31 Jan 2026","g":71203.2,"v":10680.48,"n":81883.68,"cs":81883.68,"p":"فايزة حسني الخضري"},{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":66456.32,"v":9968.45,"n":76424.77,"cs":76424.77,"p":"إبراهيم عبد العزيز محمد"},{"cn":"1_140236","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73481.01,"v":11022.15,"n":84503.16,"cs":84503.16,"p":"عايشه عيد محمد الاسعدي"},{"cn":"1_140236","cd":"31 Jan 2026","ap":"31 Jan 2026","g":71203.2,"v":10680.48,"n":81883.68,"cs":81883.68,"p":"محمد حمد محمد الجمعة"},{"cn":"1_140236","cd":"14 Jan 2026","ap":"14 Jan 2026","g":31368.88,"v":4705.33,"n":36074.21,"cs":36074.21,"p":"مؤيد اسماعيل محمد عسيري"},{"cn":"1_140236","cd":"31 Jan 2026","ap":"31 Jan 2026","g":71203.2,"v":10680.48,"n":81883.68,"cs":81883.68,"p":"محمد حمد حسين العجمي"},{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":71082.76,"v":10662.42,"n":81745.18,"cs":81745.18,"p":"سليمان دلكاس حلوري"},{"cn":"1_140236","cd":"30 Jan 2026","ap":"30 Jan 2026","g":74103.7,"v":11115.56,"n":85219.26,"cs":85219.26,"p":"بدريه محمد علي المقعدي"},{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":71548.4,"v":10732.26,"n":82280.66,"cs":82280.66,"p":"عبدالله عبدالمحسن سفر القحطاني"},{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":66456.32,"v":9968.45,"n":76424.77,"cs":76424.77,"p":"نواف مفلح فرج السبيعي العنزي"},{"cn":"1_140236","cd":"01 Jan 2026","ap":"01 Jan 2026","g":4746.87,"v":712.03,"n":5458.9,"cs":5458.9,"p":"حصه عبدالله سعد المقرن"},{"cn":"1_140236","cd":"28 Jan 2026","ap":"28 Jan 2026","g":64082.88,"v":9612.43,"n":73695.31,"cs":73695.31,"p":"فارس حمد سليمان"},{"cn":"1_140236","cd":"23 Jan 2026","ap":"23 Jan 2026","g":124044.35,"v":9762.86,"n":133807.21,"cs":133807.21,"p":"ساره ابراهيم احمد المسعودي"},{"cn":"1_140236","cd":"31 Jan 2026","ap":"31 Jan 2026","g":72935.43,"v":10940.31,"n":83875.74,"cs":83875.74,"p":"ساره خالد ثعلي العتيبي"},{"cn":"1_140236","cd":"30 Jan 2026","ap":"30 Jan 2026","g":68829.76,"v":10324.46,"n":79154.22,"cs":79154.22,"p":"بندر مزيد بندر العصيمي"},{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":70569.62,"v":10585.45,"n":81155.07,"cs":81155.07,"p":"خالد هادي حسين"},{"cn":"1_140236","cd":"01 Jan 2026","ap":"01 Jan 2026","g":2373.44,"v":356.02,"n":2729.46,"cs":2729.46,"p":"منيرة منصور محمد المنصور"},{"cn":"1_140236","cd":"02 Jan 2026","ap":"02 Jan 2026","g":6434.27,"v":965.14,"n":7399.41,"cs":7399.41,"p":"بدر فراج سعد الشهري"},{"cn":"1_140236","cd":"29 Jan 2026","ap":"29 Jan 2026","g":66456.32,"v":9968.45,"n":76424.77,"cs":76424.77,"p":"لولوه محمد علي زيد ال سعيد"},{"cn":"1_161800","cd":"02 Jan 2026","ap":"02 Jan 2026","g":219.08,"v":32.86,"n":251.94,"cs":251.94,"p":"بدر فراج سعد الشهري"},{"cn":"1_161800","cd":"08 Jan 2026","ap":"08 Jan 2026","g":647.56,"v":97.13,"n":744.69,"cs":744.69,"p":"محمد صالح محمد القيصر"},{"cn":"_161800P","cd":"08 Jan 2026","ap":"08 Jan 2026","g":14.6,"v":0,"n":14.6,"cs":14.6,"p":"محمد صالح محمد القيصر"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"الهنوف علي عبدالله الديبان"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"عيسى احمد عويد عناد الشراري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":82935.38,"v":12440.3,"n":95375.68,"cs":95375.68,"p":"رفيف علي عايض الشهراني"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"منى زيد فهيد المزيد"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"شهران فيصل ساير الشراري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"ناصر ابراهيم ناصر التومان"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"بدر فيصل حبيب الشمري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"سعود فيصل ملهي الرويلي"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"ايلاف سلطان عبدالله السي"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":71203.2,"v":10680.48,"n":81883.68,"cs":81883.68,"p":"ساره ناصر القحطاني"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":76659.0,"v":11498.85,"n":88157.85,"cs":88157.85,"p":"نوار نايف محمدي"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"غنى عبدالله ناصر الشراري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"محمد علي حسين الشمري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"سلطان راشد المطيري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":71203.2,"v":10680.48,"n":81883.68,"cs":81883.68,"p":"سعد ابراهيم سعد الدوسري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":82089.5,"v":12034.67,"n":94124.17,"cs":94124.17,"p":"عساف عارف معوض الشراري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":74304.08,"v":11145.62,"n":85449.7,"cs":85449.7,"p":"الين المطيري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"ريما عبدالله ابراهي الضحيان"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"آمنه محمد"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"وليد خالد عبدالله الربيح"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"النور هاني احمد العليان"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"عبدالله زياد الخميس"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"هناي عبيد خليف الحربي"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"وسيم حماد بحل الشمري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"سفر مجري سعيد الحريزي"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":79214.3,"v":11882.15,"n":91096.45,"cs":91096.45,"p":"وسام المطيري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"حسين عبدالدايم مدالله الشراري"},{"cn":"4_103733","cd":"31 Jan 2026","ap":"31 Jan 2026","g":73576.64,"v":11036.5,"n":84613.14,"cs":84613.14,"p":"سيف فرحان خليفة العنزي"}];
+
+// ── CHART.JS DEFAULTS ──
+Chart.defaults.color = '#8b949e';
+Chart.defaults.borderColor = '#30363d';
+Chart.defaults.font.family = 'Outfit';
+
+const labels = periodData.map(d => d.period);
+const palette = {
+  blue:  'rgba(31,111,235,0.85)',
+  green: 'rgba(46,168,79,0.85)',
+  gold:  'rgba(227,179,65,0.85)',
+  blueSoft:  'rgba(31,111,235,0.15)',
+  greenSoft: 'rgba(46,168,79,0.15)',
+};
+
+function makeChart(id, config) {
+  return new Chart(document.getElementById(id).getContext('2d'), config);
+}
+
+// Chart 1: Gross bar
+makeChart('chartGross', {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [{
+      label: 'Gross (SAR)',
+      data: periodData.map(d => d.gross),
+      backgroundColor: periodData.map((d,i) => i===8 ? palette.gold : palette.blue),
+      borderRadius: 5, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>'SAR '+c.raw.toLocaleString('en',{maximumFractionDigits:0})}}},
+    scales:{ y:{ticks:{callback:v=>v>=1000?'SAR '+(v/1000).toFixed(0)+'K':'SAR '+v},grid:{color:'rgba(255,255,255,0.04)'}}, x:{grid:{display:false}} }
+  }
+});
+
+// Chart 2: Distribution donut
+makeChart('chartDist', {
+  type: 'doughnut',
+  data: {
+    labels: ['< 10K','10K–30K','30K–60K','60K–100K','100K+'],
+    datasets: [{
+      data: [6,0,1,43,1],
+      backgroundColor: ['rgba(207,34,46,0.8)','rgba(130,80,255,0.8)','rgba(227,179,65,0.8)','rgba(31,111,235,0.85)','rgba(46,168,79,0.85)'],
+      borderColor: '#161b22', borderWidth: 3
+    }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false, cutout:'65%',
+    plugins:{ legend:{position:'bottom', labels:{padding:12, font:{size:11}}},
+      tooltip:{callbacks:{label:c=>c.label+': '+c.raw+' claims'}} }
+  }
+});
+
+// Chart 3: Count bar
+makeChart('chartCount', {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [{label:'# Claims', data:periodData.map(d=>d.claims),
+      backgroundColor:palette.green, borderRadius:5, borderSkipped:false}]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{y:{ticks:{stepSize:5},grid:{color:'rgba(255,255,255,0.04)'}},x:{grid:{display:false}}}
+  }
+});
+
+// Chart 4: Compose doughnut
+makeChart('chartCompose', {
+  type:'doughnut',
+  data:{
+    labels:['Gross (Pre-Tax)','VAT'],
+    datasets:[{data:[3338099,491590],
+      backgroundColor:['rgba(31,111,235,0.85)','rgba(227,179,65,0.85)'],
+      borderColor:'#161b22',borderWidth:3}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,cutout:'60%',
+    plugins:{legend:{position:'bottom',labels:{padding:12,font:{size:11}}},
+      tooltip:{callbacks:{label:c=>'SAR '+c.raw.toLocaleString('en',{maximumFractionDigits:0})}}}
+  }
+});
+
+// Chart stacked (financial)
+makeChart('chartStacked', {
+  type:'bar',
+  data:{
+    labels,
+    datasets:[
+      {label:'Gross',data:periodData.map(d=>d.gross),backgroundColor:palette.blue,borderRadius:3,borderSkipped:false,stack:'a'},
+      {label:'VAT',data:periodData.map(d=>d.vat),backgroundColor:palette.gold,borderRadius:3,borderSkipped:false,stack:'a'}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{boxWidth:12,font:{size:11}}},
+      tooltip:{callbacks:{label:c=>'SAR '+c.raw.toLocaleString('en',{maximumFractionDigits:0})}}},
+    scales:{y:{stacked:true,ticks:{callback:v=>'SAR '+(v/1000).toFixed(0)+'K'},grid:{color:'rgba(255,255,255,0.04)'}},x:{stacked:true,grid:{display:false}}}
+  }
+});
+
+// Trend line
+makeChart('chartTrendLine', {
+  type:'line',
+  data:{
+    labels,
+    datasets:[
+      {label:'Gross',data:periodData.map(d=>d.gross),borderColor:'rgba(31,111,235,1)',backgroundColor:'rgba(31,111,235,0.08)',fill:true,tension:0.4,pointRadius:4,pointHoverRadius:6},
+      {label:'Net',data:periodData.map(d=>d.net),borderColor:'rgba(46,168,79,1)',backgroundColor:'rgba(46,168,79,0.06)',fill:true,tension:0.4,pointRadius:4,pointHoverRadius:6}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{boxWidth:12,font:{size:11}}},
+      tooltip:{callbacks:{label:c=>'SAR '+c.raw.toLocaleString('en',{maximumFractionDigits:0})}}},
+    scales:{y:{ticks:{callback:v=>'SAR '+(v/1000).toFixed(0)+'K'},grid:{color:'rgba(255,255,255,0.04)'}},x:{grid:{display:false}}}
+  }
+});
+
+// Count trend
+makeChart('chartCountTrend', {
+  type:'bar',
+  data:{
+    labels,
+    datasets:[{label:'# Claims',data:periodData.map(d=>d.claims),
+      backgroundColor:periodData.map((d,i)=>i===8?palette.gold:palette.blue),
+      borderRadius:5,borderSkipped:false}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{y:{grid:{color:'rgba(255,255,255,0.04)'}},x:{grid:{display:false}}}
+  }
+});
+
+// Trend table
+const tbody = document.getElementById('trendTableBody');
+const totalGross = 3338099.21;
+periodData.forEach(d => {
+  tbody.innerHTML += `<tr>
+    <td>${d.period}</td>
+    <td class="td-num">${d.claims}</td>
+    <td class="td-num">${d.gross.toLocaleString('en',{minimumFractionDigits:0,maximumFractionDigits:0})}</td>
+    <td class="td-num">${d.net.toLocaleString('en',{minimumFractionDigits:0,maximumFractionDigits:0})}</td>
+    <td class="td-num">${(d.gross/totalGross*100).toFixed(1)}%</td>
+  </tr>`;
+});
+
+// ── CLAIMS TABLE ──
+let filtered = [...claimsData];
+let sortKey = '';
+let currentPage = 1;
+const perPage = 10;
+
+function fmt(n) { return n.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function renderTable() {
+  const body = document.getElementById('claimsTableBody');
+  const start = (currentPage-1)*perPage;
+  const page = filtered.slice(start, start+perPage);
+  body.innerHTML = page.map(r => `<tr>
+    <td class="td-mono">…${r.cn}</td>
+    <td>${r.cd}</td>
+    <td>${r.ap}</td>
+    <td class="td-num">${fmt(r.g)}</td>
+    <td class="td-num" style="color:var(--gold)">${fmt(r.v)}</td>
+    <td class="td-num" style="color:var(--accent)">${fmt(r.n)}</td>
+    <td><span class="badge-pended">Pended</span></td>
+    <td><span class="badge-queued">Queued</span></td>
+    <td class="td-name">${r.p}</td>
+  </tr>`).join('');
+  document.getElementById('tableCount').textContent = filtered.length + ' claims';
+  renderPagination();
+}
+
+function renderPagination() {
+  const total = Math.ceil(filtered.length / perPage);
+  const pg = document.getElementById('pagination');
+  let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>← Prev</button>`;
+  for(let i=1;i<=total;i++) html+=`<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  html+=`<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===total?'disabled':''}>Next →</button>`;
+  html+=`<span class="page-info">Page ${currentPage} of ${total}</span>`;
+  pg.innerHTML = html;
+}
+
+function goPage(p) { currentPage=p; renderTable(); }
+
+function filterTable(q) {
+  q = q.toLowerCase();
+  filtered = claimsData.filter(r => r.cn.toLowerCase().includes(q) || r.p.toLowerCase().includes(q));
+  currentPage = 1;
+  renderTable();
+}
+
+function sortTable(key) {
+  if(key==='gross_desc') filtered.sort((a,b)=>b.g-a.g);
+  else if(key==='gross_asc') filtered.sort((a,b)=>a.g-b.g);
+  else if(key==='date_desc') filtered.sort((a,b)=>b.cd.localeCompare(a.cd));
+  else if(key==='date_asc') filtered.sort((a,b)=>a.cd.localeCompare(b.cd));
+  currentPage=1; renderTable();
+}
+
+renderTable();
+
+// ── TABS ──
+function showTab(id) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+</script>
+</body>
+</html>
